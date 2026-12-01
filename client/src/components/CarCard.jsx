@@ -1,7 +1,7 @@
 import React from 'react'
 import { assets } from '../assets/assets'
 import { useNavigate } from 'react-router-dom'
-
+import { fotoUrl } from '../utils/api'
 const CarCard = ({ car }) => {
 
   const currency = import.meta.env.VITE_CURRENCY
@@ -12,7 +12,7 @@ const CarCard = ({ car }) => {
 
       <div className='relative h-24 md:h-48 overflow-hidden'>
         <img
-          src={car?.image}
+        src={fotoUrl(car?.image)}
           alt="Car Image"
           className='w-full h-full object-cover transition-transform duration-500 group-hover:scale-105'
         />

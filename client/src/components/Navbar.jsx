@@ -1,12 +1,51 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { assets, menuLinks } from "../assets/assets";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:3000`;
 
 const Navbar = ({ setShowLogin }) => {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [user, setUser] = useState(null);
   const navigate = useNavigate();
+
+  // Ambil data user yang lagi login (kalau ada token)
+  useEffect(() => {
+    const ambilUser = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setUser(null);
+        return;
+      }
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/user/data`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (data.success) {
+          setUser(data.user);
+        } else {
+          localStorage.removeItem("token");
+          setUser(null);
+        }
+      } catch (error) {
+        setUser(null);
+      }
+    };
+
+    ambilUser();
+    window.addEventListener("auth-change", ambilUser);
+    return () => window.removeEventListener("auth-change", ambilUser);
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    setUser(null);
+    setOpen(false);
+    navigate("/");
+  };
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -55,7 +94,7 @@ const Navbar = ({ setShowLogin }) => {
         ${location.pathname === "/" ? "bg-light" : "bg-white"} 
         ${open ? "max-sm:translate-x-0" : "max-sm:-translate-x-full"}`}
       >
-        {menuLinks.map((link, index) => (
+        {menuLinks.filter(link => !(user?.role === "owner" && link.path === "/pesanan-saya")).map((link, index) => (
           <Link
             key={index}
             to={link.path}
@@ -82,19 +121,33 @@ const Navbar = ({ setShowLogin }) => {
 
         {/* ACTION */}
         <div className="flex max-sm:flex-col items-start sm:items-center gap-4 sm:gap-6 max-sm:mt-2 max-sm:w-full">
-          <button
-            onClick={() => { navigate("/owner"); setOpen(false) }}
-            className="cursor-pointer hover:text-primary transition-colors"
-          >
-            Dashboard
-          </button>
+                    {user?.role === "owner" && (
+            <button
+              onClick={() => { navigate("/owner"); setOpen(false) }}
+              className="cursor-pointer hover:text-primary transition-colors"
+            >
+              Dashboard
+            </button>
+          )}
 
-          <button
-            onClick={() => { setShowLogin(true); setOpen(false) }}
-            className="cursor-pointer px-8 py-2 bg-primary hover:bg-primary-dull transition-all text-white rounded-lg max-sm:w-full"
-          >
-            Masuk
-          </button>
+          {user ? (
+            <>
+              <Link to="/profil" onClick={() => setOpen(false)} className="text-gray-700 hover:text-primary">Halo, {user.name}</Link>
+              <button
+                onClick={handleLogout}
+                className="cursor-pointer px-8 py-2 bg-primary hover:bg-primary-dull transition-all text-white rounded-lg max-sm:w-full"
+              >
+                Keluar
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => { setShowLogin(true); setOpen(false) }}
+              className="cursor-pointer px-8 py-2 bg-primary hover:bg-primary-dull transition-all text-white rounded-lg max-sm:w-full"
+            >
+              Masuk
+            </button>
+          )}
         </div>
       </div>
 

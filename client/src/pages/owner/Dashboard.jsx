@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { assets, dummyDashboardData } from '../../assets/assets'
+import { assets } from '../../assets/assets'
 import Title from '../../components/owner/Title'
-
+import { BACKEND_URL } from '../../utils/api'
 
 const Dashboard = () => {
 
@@ -12,6 +12,7 @@ const Dashboard = () => {
     completedBookings: 0,
     recentBookings: [],
     monthlyRevenue: 0,
+    totalRevenue: 0,
   })
 
   const formatCurrency = (amount) => {
@@ -29,8 +30,17 @@ const Dashboard = () => {
     { title: "Dikonfirmasi", value: data.completedBookings, icon: assets.listIconColored },
   ]
 
+  // Ambil angka-angka asli dari database
   useEffect(() => {
-    setData(dummyDashboardData)
+    fetch(`${BACKEND_URL}/api/bookings/admin/ringkasan`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+    })
+      .then(res => res.json())
+      .then(hasil => {
+        if (hasil.success) setData(hasil.dashboardData)
+        else alert(hasil.message)
+      })
+      .catch(() => alert("Tidak bisa terhubung ke server"))
   }, [])
 
   return (
@@ -63,8 +73,12 @@ const Dashboard = () => {
           <h1 className='text-lg font-medium'>Pemesanan Terbaru</h1>
           <p className='text-gray-500 text-sm'>Pemesanan Terbaru dari Pelanggan</p>
 
-          {data.recentBookings.map((booking, index) => (
-            <div key={index} className='mt-4 flex items-center justify-between gap-2'>
+          {data.recentBookings.length === 0 && (
+            <p className='mt-4 text-sm text-gray-400'>Belum ada pesanan</p>
+          )}
+
+          {data.recentBookings.map((booking) => (
+            <div key={booking._id} className='mt-4 flex items-center justify-between gap-2'>
 
               <div className='flex items-center gap-2'>
                 <div className='hidden md:flex items-center justify-center w-12 h-12 rounded-full bg-primary/10'>
@@ -72,16 +86,18 @@ const Dashboard = () => {
                 </div>
 
                 <div>
-                  <p className='text-sm font-medium'>{booking.car.brand} {booking.car.model}</p>
+                  <p className='text-sm font-medium'>
+                    {booking.car ? `${booking.car.brand} ${booking.car.model}` : "Mobil sudah dihapus"}
+                  </p>
                   <p className='text-xs text-gray-500'>
-                    {booking.createdAt.split('T')[0]}
+                    {booking.user?.name || "-"} • {booking.createdAt.split('T')[0]}
                   </p>
                 </div>
               </div>
 
               <div className='flex items-center gap-2 font-medium'>
                 <p className='text-xs sm:text-sm text-gray-500 whitespace-nowrap'>
-                  {formatCurrency(booking.price * 1000)}
+                  {formatCurrency(booking.price)}
                 </p>
 
                 <p className='px-2 py-0.5 border border-borderColor rounded-full text-xs whitespace-nowrap'>
@@ -96,8 +112,9 @@ const Dashboard = () => {
         {/* Monthly Revenue */}
         <div className='p-4 mb-6 border border-borderColor rounded-md w-full sm:max-w-xs'>
           <h1 className='text-lg font-medium'>Pendapatan Bulanan</h1>
-          <p className='text-gray-500 text-sm'>Total Pendapatan Bulan Ini</p>
-          <p className='text-2xl sm:text-3xl mt-6 font-semibold text-primary'>{formatCurrency(data.monthlyRevenue * 1000)}</p>
+          <p className='text-gray-500 text-sm'>Total pembayaran lunas bulan ini</p>
+          <p className='text-2xl sm:text-3xl mt-6 font-semibold text-primary'>{formatCurrency(data.monthlyRevenue)}</p>
+          <p className='text-gray-500 text-sm mt-4'>Total semua waktu: <span className='font-medium text-gray-700'>{formatCurrency(data.totalRevenue || 0)}</span></p>
         </div>
 
       </div>

@@ -1,63 +1,41 @@
-import React, { useState } from 'react'
-import { assets, dummyUserData, ownerMenuLinks } from '../../assets/assets'
-import { NavLink, useLocation } from 'react-router-dom'
+import React from 'react'
+import { assets, ownerMenuLinks } from '../../assets/assets'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { fotoUrl } from '../../utils/api'
 
-const Sidebar = () => {
+const FOTO_DEFAULT = "https://images.unsplash.com/photo-1633332755192-727a05c4013d?q=80&w=300"
 
-    const user = dummyUserData
+// Ikon orang (abu-abu & biru) buat menu Profil Saya
+const ikonProfil = (warna) => `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${warna}" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.4a7 7 0 0 1 11.6 0"/></svg>`
+)}`
+
+// Menu tambahan di bawah menu bawaan
+const menuTambahan = [
+  { name: "Kelola Pengguna", path: "/owner/kelola-pengguna", icon: assets.users_icon, coloredIcon: assets.users_icon },
+  { name: "Profil Saya", path: "/owner/profil", icon: ikonProfil("#4b5563"), coloredIcon: ikonProfil("#2563eb") },
+]
+
+const Sidebar = ({ user }) => {
+
     const location = useLocation()
-    const [image, setImage] = useState('')
-
-    const updateImage = async () => {
-        user.image = URL.createObjectURL(image)
-        setImage('')
-    }
+    const semuaMenu = [...ownerMenuLinks, ...menuTambahan]
 
     return (
         <div className='relative min-h-screen md:flex flex-col items-center pt-8 max-w-13 md:max-w-60 w-full border-r border-borderColor text-sm'>
 
-            <div className='relative group'>
-                <label htmlFor="image" className='cursor-pointer'>
-
-                    <img
-                        src={
-                            image
-                                ? URL.createObjectURL(image)
-                                : user?.image || "https://images.unsplash.com/photo-1633332755192-727a05c4013d?q=80&w=300"
-                        }
-                        alt="profile"
-                        className='h-9 md:h-14 w-9 md:w-14 rounded-full mx-auto object-cover'
-                    />
-
-                    <input
-                        type="file"
-                        id='image'
-                        accept="image/*"
-                        hidden
-                        onChange={e => setImage(e.target.files[0])}
-                    />
-
-                    <div className='absolute inset-0 hidden bg-black/20 rounded-full group-hover:flex items-center justify-center'>
-                        <img src={assets.edit_icon} alt="edit" className='w-5 h-5' />
-                    </div>
-
-                </label>
-            </div>
-
-            {image && (
-                <button
-                    onClick={updateImage}
-                    className='absolute top-4 right-4 flex items-center p-2 gap-1 bg-primary/10 text-primary cursor-pointer rounded'
-                >
-                    Save
-                    <img src={assets.check_icon} width={13} alt="check" />
-                </button>
-            )}
+            <Link to='/owner/profil' title='Ubah profil'>
+                <img
+                    src={user?.image ? fotoUrl(user.image) : FOTO_DEFAULT}
+                    alt="profile"
+                    className='h-9 md:h-14 w-9 md:w-14 rounded-full mx-auto object-cover'
+                />
+            </Link>
 
             <p className='mt-2 text-base max-md:hidden'>{user?.name}</p>
 
             <div className='w-full'>
-                {ownerMenuLinks.map((link, index) => (
+                {semuaMenu.map((link, index) => (
                     <NavLink
                         key={index}
                         to={link.path}
@@ -69,6 +47,7 @@ const Sidebar = () => {
                         <img
                             src={link.path === location.pathname ? link.coloredIcon : link.icon}
                             alt="icon"
+                            className='w-5 h-5'
                         />
 
                         <span className='max-md:hidden'>{link.name}</span>

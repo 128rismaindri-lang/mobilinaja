@@ -1,5 +1,5 @@
 import React from 'react'
-
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:3000`;
 const Login = ({ setShowLogin }) => {
 
     const [state, setState] = React.useState("masuk");
@@ -7,9 +7,30 @@ const Login = ({ setShowLogin }) => {
     const [email, setEmail] = React.useState("");
     const [password, setPassword] = React.useState("");
 
-    const onSubmitHandler = async (event)=>{
+        const onSubmitHandler = async (event) => {
         event.preventDefault();
-        console.log({ name, email, password });
+        try {
+            const jenis = state === "register" ? "register" : "login";
+            const dataKirim = state === "register" ? { name, email, password } : { email, password };
+
+            const res = await fetch(`${BACKEND_URL}/api/user/${jenis}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dataKirim),
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                localStorage.setItem("token", data.token);
+                window.dispatchEvent(new Event("auth-change"));
+                alert(state === "register" ? "Akun berhasil dibuat" : "Berhasil masuk");
+                setShowLogin(false);
+            } else {
+                alert(data.message);
+            }
+        } catch (error) {
+            alert("Tidak bisa terhubung ke server. Server backend udah nyala belum?");
+        }
     }
     
     return (

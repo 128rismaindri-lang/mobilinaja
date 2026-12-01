@@ -1,32 +1,86 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { dummyCarData, assets } from '../assets/assets'
+import { assets } from '../assets/assets'
 import Loader from '../components/Loader'
+import useUser from '../hooks/useUser'
+import { BACKEND_URL, fotoUrl } from '../utils/api'
 
-const CarDetails = () => {
+const CarDetails = ({ setShowLogin }) => {
 
   const {id} = useParams()
   const navigate = useNavigate()
+  const user = useUser()
   const [car, setCar] = useState(null)
+  const [tidakAda, setTidakAda] = useState(false)
   const [pickupDate, setPickupDate] = useState('')
   const [returnDate, setReturnDate] = useState('')
+  const [pickupTime, setPickupTime] = useState('08:00')
+  const [returnTime, setReturnTime] = useState('08:00')
+  const [paymentMethod, setPaymentMethod] = useState('tunai')
   const currency = import.meta.env.VITE_CURRENCY
 
   const today = new Date().toISOString().split('T')[0]
 
-  const totalDays = pickupDate && returnDate
-    ? Math.round((new Date(returnDate) - new Date(pickupDate)) / (1000 * 60 * 60 * 24))
+  // Pilihan jam 07.00 - 21.00 (jam operasional)
+  const pilihanJam = Array.from({ length: 15 }, (_, i) => `${String(i + 7).padStart(2, '0')}:00`)
+
+  // Hitung lama sewa per 24 jam (lewat sedikit = tambah 1 hari)
+  const waktu = (tgl, jam) => new Date(`${tgl}T${jam}:00+07:00`)
+  const selisihJam = pickupDate && returnDate
+    ? (waktu(returnDate, returnTime) - waktu(pickupDate, pickupTime)) / (1000 * 60 * 60)
     : 0
+  const totalDays = selisihJam > 0 ? Math.ceil(selisihJam / 24) : 0
 
   const totalPrice = totalDays > 0 ? totalDays * car?.pricePerDay : 0
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  // Belum login? Munculin popup login dulu
+  const handlePesanClick = (e) => {
+    if (!user) {
+      e.preventDefault()
+      alert("Silakan masuk atau daftar akun dulu sebelum memesan")
+      setShowLogin(true)
+    }
   }
 
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/bookings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify({ carId: car._id, pickupDate, returnDate, pickupTime, returnTime, paymentMethod }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        alert(paymentMethod === 'online'
+          ? "Pesanan berhasil dibuat! Silakan bayar lewat tombol Bayar Sekarang."
+          : "Pesanan berhasil dibuat! Tunggu konfirmasi dari admin ya.")
+        navigate('/pesanan-saya')
+      } else {
+        alert(data.message)
+      }
+    } catch (error) {
+      alert("Tidak bisa terhubung ke server")
+    }
+  }
+
+  // Ambil data mobil dari database
   useEffect(() => {
-    setCar(dummyCarData.find(car => car._id === id))
+    fetch(`${BACKEND_URL}/api/cars/${id}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) setCar(data.car)
+        else setTidakAda(true)
+      })
+      .catch(() => setTidakAda(true))
   }, [id])
+
+  if (tidakAda) {
+    return <p className='text-center text-gray-500 py-20'>Mobil tidak ditemukan.</p>
+  }
 
   return car ? (
     <div className='px-6 md:px-16 lg:px-24 xl:px-32 mt-16'>
@@ -39,7 +93,7 @@ const CarDetails = () => {
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12'>
         {/* Left: Car Image & Details */}
         <div className='lg:col-span-2'>
-          <img src={car.image} alt="" className='w-full h-auto md:max-h-100 object-cover rounded-xl mb-6 shadow-md' />
+          <img src={fotoUrl(car.image)} alt="" className='w-full h-auto md:max-h-100 object-cover rounded-xl mb-6 shadow-md' />
           <div className='space-y-6'>
             <div>
               <h1 className='text-3xl font-bold'>{car.brand} {car.model}</h1>
@@ -103,9 +157,12 @@ const CarDetails = () => {
               value={pickupDate}
               onChange={(e) => {
                 setPickupDate(e.target.value)
-                if (returnDate && returnDate <= e.target.value) setReturnDate('')
+                if (returnDate && returnDate < e.target.value) setReturnDate('')
               }}
             />
+            <select value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} className='border border-borderColor px-3 py-2 rounded-lg'>
+              {pilihanJam.map(jam => <option key={jam} value={jam}>Jam {jam.replace(':', '.')}</option>)}
+            </select>
           </div>
 
           <div className='flex flex-col gap-2'>
@@ -119,7 +176,16 @@ const CarDetails = () => {
               value={returnDate}
               onChange={(e) => setReturnDate(e.target.value)}
             />
+            <select value={returnTime} onChange={(e) => setReturnTime(e.target.value)} className='border border-borderColor px-3 py-2 rounded-lg'>
+              {pilihanJam.map(jam => <option key={jam} value={jam}>Jam {jam.replace(':', '.')}</option>)}
+            </select>
           </div>
+
+          <p className='text-xs text-gray-400 -mt-3'>Jam operasional 07.00 - 21.00. Sewa dihitung per 24 jam.</p>
+
+          {pickupDate && returnDate && selisihJam <= 0 && (
+            <p className='text-xs text-red-500 -mt-3'>Waktu pengembalian harus setelah waktu pengambilan.</p>
+          )}
 
           {/* Ringkasan Harga */}
           {totalDays > 0 && (
@@ -134,7 +200,20 @@ const CarDetails = () => {
             </div>
           )}
 
-          <button className='w-full bg-primary hover:bg-primary-dull transition-all py-3 font-medium text-white rounded-xl cursor-pointer'>
+          {/* Pilih cara bayar */}
+          <div className='flex flex-col gap-2'>
+            <p>Cara Pembayaran</p>
+            <label className='flex items-center gap-2 cursor-pointer'>
+              <input type="radio" name="cara-bayar" value="tunai" checked={paymentMethod === 'tunai'} onChange={(e) => setPaymentMethod(e.target.value)} />
+              Bayar di tempat (tunai)
+            </label>
+            <label className='flex items-center gap-2 cursor-pointer'>
+              <input type="radio" name="cara-bayar" value="online" checked={paymentMethod === 'online'} onChange={(e) => setPaymentMethod(e.target.value)} />
+              Bayar online (QRIS, e-wallet, transfer)
+            </label>
+          </div>
+
+          <button onClick={handlePesanClick} className='w-full bg-primary hover:bg-primary-dull transition-all py-3 font-medium text-white rounded-xl cursor-pointer'>
             Pesan Sekarang
           </button>
 

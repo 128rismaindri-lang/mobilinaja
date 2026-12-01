@@ -1,12 +1,22 @@
-  import React from 'react'
+  import React, { useEffect, useState } from 'react'
   import Title from './Title'
-  import { assets, dummyCarData } from '../assets/assets'
+  import { assets } from '../assets/assets'
   import CarCard from './CarCard'
   import { useNavigate } from 'react-router-dom'
+  import { BACKEND_URL } from '../utils/api'
 
   const FeaturedSection = () => {
 
     const navigate = useNavigate()
+    const [cars, setCars] = useState([])
+
+    // Ambil mobil dari database
+    useEffect(() => {
+      fetch(`${BACKEND_URL}/api/cars`)
+        .then(res => res.json())
+        .then(data => { if (data.success) setCars(data.cars) })
+        .catch(() => setCars([]))
+    }, [])
 
     return (
       <section className="py-16 md:py-20 lg:py-24 bg-gray-50">
@@ -27,7 +37,7 @@
 
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mt-12">
 
-            {dummyCarData.slice(0,6).map((car) => (
+            {cars.slice(0,6).map((car) => (
               <CarCard key={car._id} car={car} />
             ))}
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import Title from '../components/Title'
-import { assets, dummyCarData } from '../assets/assets'
+import { assets } from '../assets/assets'
+import { BACKEND_URL } from '../utils/api'
 import CarCard from '../components/CarCard'
 import { useSearchParams } from 'react-router-dom'
 
@@ -18,14 +19,22 @@ const Cars = () => {
   const [input, setInput] = useState('')
   const [selectedPrice, setSelectedPrice] = useState(0)
   const [showFilter, setShowFilter] = useState(false)
+  const [cars, setCars] = useState([])
 
+  // Ambil mobil dari database
+  useEffect(() => {
+    fetch(`${BACKEND_URL}/api/cars`)
+      .then(res => res.json())
+      .then(data => { if (data.success) setCars(data.cars) })
+      .catch(() => setCars([]))
+  }, [])
   // Baca query dari navbar saat halaman dimuat
   useEffect(() => {
     const query = searchParams.get('search')
     if (query) setInput(query)
   }, [searchParams])
 
-  const filteredCars = dummyCarData.filter((car) => {
+    const filteredCars = cars.filter((car) => {
     const keyword = input.toLowerCase()
     const { min, max } = priceRanges[selectedPrice]
 

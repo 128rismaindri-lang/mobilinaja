@@ -1,27 +1,57 @@
 import React, { useState } from 'react'
 import Title from '../../components/owner/Title'
 import { assets } from '../../assets/assets'
+import { BACKEND_URL } from '../../utils/api'
 
 const AddCar = () => {  
 
   const currency = import.meta.env.VITE_CURRENCY
 
-  const [image, setImage] = useState(null)
-  const [car, setCar] = useState({
+  const formKosong = {
     brand: '',
     model: '',
-    year: 0,
-    pricePerDay: 0,
+    year: '',
+    pricePerDay: '',
     category: '',
     transmission: '',
     fuel_type: '',
-    seating_capacity: 0,
+    seating_capacity: '',
     location: '',
     description: '',
-  })
+  }
+
+  const [image, setImage] = useState(null)
+  const [car, setCar] = useState(formKosong)
+  const [menyimpan, setMenyimpan] = useState(false)
 
   const onSubmitHandler = async (e) => {
     e.preventDefault()
+    if (!image) return alert("Foto mobil wajib diunggah")
+
+    // Bungkus foto + data mobil buat dikirim ke backend
+    const formData = new FormData()
+    formData.append("image", image)
+    Object.entries(car).forEach(([kolom, isi]) => formData.append(kolom, isi))
+
+    setMenyimpan(true)
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/cars`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        body: formData,
+      })
+      const data = await res.json()
+      if (data.success) {
+        alert("Mobil berhasil ditambahkan")
+        setCar(formKosong)
+        setImage(null)
+      } else {
+        alert(data.message)
+      }
+    } catch (error) {
+      alert("Tidak bisa terhubung ke server")
+    }
+    setMenyimpan(false)
   }
 
   return (
@@ -63,9 +93,11 @@ const AddCar = () => {
           </div>
           <div className='flex flex-col w-full col-span-2 sm:col-span-1'>
             <label>Kategori</label>
-            <select onChange={e => setCar({...car, category: e.target.value})} value={car.category} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
+            <select required onChange={e => setCar({...car, category: e.target.value})} value={car.category} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
               <option value="">Pilih Kategori</option>
               <option value="MPV">MPV</option>
+              <option value="SUV">SUV</option>
+              <option value="Crossover">Crossover</option>
               <option value="Sedan">Sedan</option>
               <option value="Hatchback">Hatchback</option>
               <option value="City Car">City Car</option>
@@ -77,7 +109,7 @@ const AddCar = () => {
         <div className='grid grid-cols-2 sm:grid-cols-3 gap-4'>
           <div className='flex flex-col w-full'>
             <label>Transmisi</label>
-            <select onChange={e => setCar({...car, transmission: e.target.value})} value={car.transmission} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
+            <select required onChange={e => setCar({...car, transmission: e.target.value})} value={car.transmission} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
               <option value="">Pilih Transmisi</option>
               <option value="Manual">Manual</option>
               <option value="Otomatis">Otomatis</option>
@@ -87,7 +119,7 @@ const AddCar = () => {
           </div>
           <div className='flex flex-col w-full'>
             <label>Bahan Bakar</label>
-            <select onChange={e => setCar({...car, fuel_type: e.target.value})} value={car.fuel_type} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
+            <select required onChange={e => setCar({...car, fuel_type: e.target.value})} value={car.fuel_type} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
               <option value="">Pilih BBM</option>
               <option value="Bensin">Bensin</option>
               <option value="Diesel">Diesel</option>
@@ -104,7 +136,7 @@ const AddCar = () => {
         {/* Car Location */}
         <div className='flex flex-col w-full'>
           <label>Lokasi</label>
-          <select onChange={e => setCar({...car, location: e.target.value})} value={car.location} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
+          <select required onChange={e => setCar({...car, location: e.target.value})} value={car.location} className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none'>
             <option value="">Pilih Lokasi</option>
             <option value="Bali">Bali</option>
             <option value="Yogyakarta">Yogyakarta</option>
@@ -123,9 +155,9 @@ const AddCar = () => {
           <textarea rows={5} placeholder="Contoh: Mobil SUV premium dengan kabin lega dan performa mesin yang kuat." required className='px-3 py-2 mt-1 border border-borderColor rounded-md outline-none' value={car.description} onChange={e => setCar({...car, description: e.target.value})}></textarea>
         </div>
 
-        <button className='flex items-center gap-2 px-4 py-2.5 mt-4 bg-primary text-white rounded-md font-medium w-max cursor-pointer'>
+        <button disabled={menyimpan} className='flex items-center gap-2 px-4 py-2.5 mt-4 bg-primary text-white rounded-md font-medium w-max cursor-pointer disabled:opacity-60'>
           <img src={assets.tick_icon} alt="" />
-          Tambahkan Mobil Anda
+          {menyimpan ? "Menyimpan..." : "Tambahkan Mobil Anda"}
         </button>
 
       </form>
